@@ -69,7 +69,7 @@ body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg);
 .alter-list { margin-bottom: 20px; }
 .alter-card { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 10px; padding: 16px; margin-bottom: 12px; transition: border-color 0.2s; }
 .alter-card.filled { border-color: var(--accent); }
-.alter-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.alter-header { display: flex; align-items: center; gap: 12px; margin-bottom: 0; }
 .alter-num { width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1.5px solid var(--rule); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ink-light); flex-shrink: 0; }
 .alter-card.filled .alter-num { background: var(--accent); border-color: var(--accent); color: white; }
 .alter-name-input { flex: 1; padding: 8px 14px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--bg); font-family: system-ui, sans-serif; font-size: 14px; color: var(--ink); outline: none; }
@@ -87,6 +87,14 @@ body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg);
 .belief-slider::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); cursor: pointer; border: 3px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
 .belief-slider::-webkit-slider-thumb:hover { background: var(--accent); }
 .slider-val { font-size: 12px; font-weight: 600; color: var(--ink-mid); text-align: center; margin-top: 6px; }
+/* A slider nobody has touched yet: grey track, hollow thumb, so it's clear no answer is set. */
+.belief-slider.unset { background: var(--rule) !important; }
+.belief-slider.unset::-webkit-slider-thumb { background: var(--paper); border: 2px dashed var(--ink-light); box-shadow: none; }
+.belief-slider.unset::-moz-range-thumb { background: var(--paper); border: 2px dashed var(--ink-light); box-shadow: none; }
+.slider-val.unset, .guess-readout.unset { color: var(--ink-light); font-weight: 400; font-style: italic; }
+.guess-readout.unset { font-size: 15px; padding-top: 10px; }
+.todo-note { font-size: 12px; color: #b45309; font-style: italic; margin-top: 10px; line-height: 1.5; }
+.todo-note:empty { display: none; }
 .tally-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; margin: 18px 0 6px; }
 .tally-txt { font-size: 13px; color: var(--ink-mid); }
 .tally-num { font-family: Georgia, serif; font-size: 22px; }
@@ -238,27 +246,27 @@ body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg);
 <div class="panel active" id="panel1">
   <div class="section-title">First, make a prediction</div>
   <p class="section-body">Before you map anything out, take a guess. In a moment you'll think about the people closest to you and rate how similar their beliefs are to yours. This tool turns that into a <em>network diversity</em> score: 0 means everyone close to you mirrors your views, 100 means your inner circle is highly varied.</p>
-  <div class="hint-box">💡 The gap between what you guess now and what you score later is often the most revealing part. People tend to assume their circle is more varied than it is.</div>
+  <div class="hint-box">💡 The gap between what you guess now and what you score later is often the most revealing part.</div>
   <div class="choice-card guess-card">
     <div class="choice-label">What do you think your network diversity score will be?</div>
     <div class="choice-sub">Go with your gut. There are no wrong answers here.</div>
     <div class="slider-wrap">
       <div class="slider-labels"><span>0 · All mirror me</span><span>Highly diverse · 100</span></div>
-      <input type="range" class="belief-slider" id="guess-slider" min="0" max="100" value="50"
-        style="background:linear-gradient(to right, var(--ink) 50%, var(--rule) 50%)"
-        oninput="setSelfEstimate(+this.value, this)" />
-      <div class="guess-readout" id="guess-readout">50</div>
+      <input type="range" class="belief-slider unset" id="guess-slider" min="0" max="100" value="50"
+        aria-label="Your guess for your network diversity score"
+        oninput="setSelfEstimate(+this.value, this)" onpointerdown="setSelfEstimate(+this.value, this)" ontouchstart="setSelfEstimate(+this.value, this)" onclick="setSelfEstimate(+this.value, this)" onkeydown="if(event.key!=='Tab')setSelfEstimate(+this.value, this)" />
+      <div class="guess-readout unset" id="guess-readout">Move the slider to make your guess</div>
     </div>
   </div>
   <div class="btn-row">
-    <button class="btn btn-dark" onclick="goTo(2)">Next: Map My Network →</button>
+    <button class="btn btn-dark" id="to-p1next" onclick="goTo(2)" disabled>Next: Map My Network →</button>
   </div>
 </div>
 
 <!-- PANEL 2: Name Generator -->
 <div class="panel" id="panel2">
   <div class="section-title">Who do you discuss important matters with?</div>
-  <p class="section-body">Think about the people in your life you'd turn to for a meaningful conversation or advice about something important: friends, family, colleagues, mentors. List up to 6 names.</p>
+  <p class="section-body">Think about the people in your life you'd turn to for a meaningful conversation or advice about something important: friends, family, colleagues, mentors. List up to 6 names. You'll rate their beliefs on the next step.</p>
   <div class="hint-box">💡 Don't overthink the names, go with whoever comes to mind first to determine your inner circle. I don't collect data here, but feel free to use pseudonyms or initials.</div>
   <div class="alter-list" id="alter-list"></div>
   <button class="add-alter-btn" id="add-alter-btn">+ Add another person</button>
@@ -278,9 +286,10 @@ body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg);
   <p class="section-body">For each person, rate how similar their beliefs are to yours across two dimensions. You don't need to know exactly, go with your best sense.</p>
   <div class="hint-box">💡 Research shows that even <strong>one person</strong> with different views in your close network can meaningfully reduce belief extremity. Small differences matter.</div>
   <div id="belief-ratings"></div>
+  <div class="todo-note" id="belief-todo"></div>
   <div class="btn-row">
     <button class="btn btn-ghost" onclick="goTo(2)">← Back</button>
-    <button class="btn btn-dark" onclick="goTo(4)">Next: Your Feeds →</button>
+    <button class="btn btn-dark" id="to-p4" onclick="goTo(4)">Next: Your Feeds →</button>
   </div>
 </div>
 
@@ -290,10 +299,11 @@ body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg);
   <p class="section-body">Your close network is your most important influence, but your feeds add another layer. For each platform you use, rate how often you encounter viewpoints different from your own.</p>
   <div class="hint-box">💡 Think about what the algorithm actually surfaces for you. A feed that mostly shows one perspective, even if it's the opposite of yours, still limits your exposure to a genuine range of viewpoints.</div>
   <div id="feed-area"></div>
+  <div class="todo-note" id="feed-todo"></div>
 
   <div class="btn-row">
     <button class="btn btn-ghost" onclick="goTo(3)">← Back</button>
-    <button class="btn btn-dark" onclick="goTo(5)">See My Results →</button>
+    <button class="btn btn-dark" id="to-p5" onclick="goTo(5)">See My Results →</button>
   </div>
 </div>
 
@@ -347,6 +357,11 @@ let alters = []; // {name, politics, religion}
 let selectedPlatforms = {}; // {platformId: diversityLevel}
 let selfEstimate = 50;   // V2: user's guessed score (0-100)
 let lastResult = null;   // V2: stores the computed result for sharing/export
+let guessSet = false;    // has the person moved the guess slider?
+let feedSet = {};        // {platformId: true} once that feed's slider has been moved
+// Each person also gets a.set = {politics:bool, religion:bool}. Sliders start "unset"
+// (grey, hollow thumb) and people have to move or tap each one before continuing,
+// so an untouched middle value can't pass as a real answer.
 
 const PLATFORMS = [
   {id:'twitter', name:'Twitter / X', icon:'𝕏'},
@@ -388,21 +403,7 @@ function renderAlterCard(i) {
       <div class="alter-num">${i+1}</div>
       <input class="alter-name-input" placeholder="First name or nickname…" value="${escapeXml(a.name || '')}" oninput="updateAlterName(${i}, this.value)" />
     </div>
-    <div class="alter-questions" id="alter-qs-${i}">
-      <p style="font-size:12px;color:var(--ink-light);font-style:italic;margin-bottom:12px;line-height:1.5;">Rate how similar <strong style="color:var(--ink-mid)">${escapeXml(a.name || 'this person')}'s</strong> beliefs are to yours:</p>
-      ${DIMENSIONS.map(d => {
-        const val = a[d.key] || 3;
-        const labels = ['','Almost identical','Slightly different','Somewhat different','Noticeably different','Very different'];
-        return `<div class="alter-q">
-          <div class="alter-q-label">${d.label} <span>— ${d.sub}</span></div>
-          <div class="slider-wrap">
-            <div class="slider-labels"><span>Same beliefs</span><span>Very different</span></div>
-            <input type="range" class="belief-slider" min="1" max="5" value="${val}" oninput="setBeliefSlider(${i},'${d.key}',+this.value,this)" />
-            <div class="slider-val" id="sv-${i}-${d.key}">${labels[val]}</div>
-          </div>
-        </div>`;
-      }).join('')}
-    </div>`;
+`;
   list.appendChild(div);
 }
 
@@ -410,21 +411,8 @@ function updateAlterName(i, val) {
   alters[i].name = val.trim();
   const card = document.getElementById('alter-' + i);
   card.classList.toggle('filled', !!val.trim());
-  // Update label in questions
-  const lbl = card.querySelector('.alter-questions p strong');
-  if (lbl) lbl.textContent = val.trim() || 'this person';
   updateTally();
   updateP2Btn();
-}
-
-function setBeliefSlider(i, dim, val, input) {
-  alters[i][dim] = val;
-  const labels = ['','Almost identical','Slightly different','Somewhat different','Noticeably different','Very different'];
-  const lbl = document.getElementById('sv-' + i + '-' + dim);
-  if (lbl) lbl.textContent = labels[val];
-  // Update slider gradient
-  const pct = ((val - 1) / 4) * 100;
-  input.style.background = `linear-gradient(to right, var(--ink) ${pct}%, var(--rule) ${pct}%)`;
 }
 
 function updateTally() {
@@ -465,29 +453,56 @@ function buildPanel2() {
       ${DIMENSIONS.map(d => {
         const val = a[d.key] || 3;
         const pct = ((val-1)/4)*100;
+        const isSet = !!(a.set && a.set[d.key]);
+        const h = `setBeliefSliderP2(${idx},'${d.key}',+this.value,this)`;
         return `<div class="alter-q">
           <div class="alter-q-label">${d.label} <span>— ${d.sub}</span></div>
           <div class="slider-wrap">
             <div class="slider-labels"><span>Same beliefs</span><span>Very different</span></div>
-            <input type="range" class="belief-slider" min="1" max="5" value="${val}"
+            <input type="range" class="belief-slider${isSet?'':' unset'}" min="1" max="5" value="${val}"
+              aria-label="${escapeXml(a.name)}: ${d.label}"
               style="background:linear-gradient(to right,var(--ink) ${pct}%,var(--rule) ${pct}%)"
-              oninput="setBeliefSliderP2(${idx},'${d.key}',+this.value,this)" />
-            <div class="slider-val" id="svp2-${idx}-${d.key}">${labels[val]}</div>
+              oninput="${h}" onpointerdown="${h}" ontouchstart="${h}" onclick="${h}" onkeydown="if(event.key!=='Tab')${h}" />
+            <div class="slider-val${isSet?'':' unset'}" id="svp2-${idx}-${d.key}">${isSet?labels[val]:'Move the slider to answer'}</div>
           </div>
         </div>`;
       }).join('')}
     `;
     container.appendChild(div);
   });
+  updateBeliefTodo();
 }
 
 function setBeliefSliderP2(i, dim, val, input) {
   alters[i][dim] = val;
+  alters[i].set = alters[i].set || {};
+  alters[i].set[dim] = true;
+  input.classList.remove('unset');
   const labels = ['','Almost identical','Slightly different','Somewhat different','Noticeably different','Very different'];
   const lbl = document.getElementById('svp2-' + i + '-' + dim);
-  if (lbl) lbl.textContent = labels[val];
+  if (lbl) { lbl.textContent = labels[val]; lbl.classList.remove('unset'); }
+  updateBeliefTodo();
   const pct = ((val-1)/4)*100;
   input.style.background = `linear-gradient(to right,var(--ink) ${pct}%,var(--rule) ${pct}%)`;
+}
+
+// Keep "Next" locked until every belief slider has been moved.
+function updateBeliefTodo() {
+  let left = 0;
+  alters.filter(a => a.name).forEach(a => DIMENSIONS.forEach(d => { if (!(a.set && a.set[d.key])) left++; }));
+  document.getElementById('to-p4').disabled = left > 0;
+  document.getElementById('belief-todo').textContent = left > 0
+    ? `Move each slider to continue (${left} left). If the middle is your honest answer, just tap it.`
+    : '';
+}
+
+// Keep "See My Results" locked until every chosen feed's slider has been moved.
+function updateFeedTodo() {
+  const left = Object.keys(selectedPlatforms).filter(pid => !feedSet[pid]).length;
+  document.getElementById('to-p5').disabled = left > 0;
+  document.getElementById('feed-todo').textContent = left > 0
+    ? `Move the slider for each feed you picked to continue (${left} left). If the middle is your honest answer, just tap it.`
+    : '';
 }
 
 // Panel 3: Social media feeds
@@ -507,9 +522,11 @@ function buildPanel3() {
     c.onclick = () => {
       if (selectedPlatforms[p.id] !== undefined) {
         delete selectedPlatforms[p.id];
+        delete feedSet[p.id];
         c.classList.remove('sel');
         const card = document.getElementById('feed-card-' + p.id);
         if (card) card.remove();
+        updateFeedTodo();
       } else {
         // BUGFIX: the slider renders at 3 ("Sometimes"), so store 3 rather than null.
         // Storing null meant an untouched platform was silently dropped from the
@@ -517,6 +534,7 @@ function buildPanel3() {
         selectedPlatforms[p.id] = 3;
         c.classList.add('sel');
         renderFeedCard(p, area);
+        updateFeedTodo();
       }
     };
     chips.appendChild(c);
@@ -543,12 +561,15 @@ function buildPanel3() {
     c.textContent = p.icon + ' ' + p.name;
     c.onclick = () => {
       delete selectedPlatforms[pid];
+      delete feedSet[pid];
       c.classList.remove('sel');
       const card = document.getElementById('feed-card-' + pid);
       if (card) card.remove();
+      updateFeedTodo();
     };
     chips.appendChild(c);
     renderFeedCard(p, area);
+    updateFeedTodo();
     inp.value = '';
   };
   inp.onkeydown = e => { if (e.key === 'Enter') addBtn.click(); };
@@ -561,12 +582,17 @@ function buildPanel3() {
     const p = PLATFORMS.find(x => x.id === pid);
     if (p && !document.getElementById('feed-card-' + pid)) renderFeedCard(p, area);
   });
+  updateFeedTodo();
 }
 
 // V2: self-estimate slider handler
 function setSelfEstimate(val, input) {
   selfEstimate = val;
-  document.getElementById('guess-readout').textContent = val;
+  guessSet = true;
+  input.classList.remove('unset');
+  document.getElementById('to-p1next').disabled = false;
+  const gr = document.getElementById('guess-readout');
+  gr.textContent = val; gr.classList.remove('unset');
   input.style.background = `linear-gradient(to right, var(--ink) ${val}%, var(--rule) ${val}%)`;
 }
 
@@ -578,6 +604,8 @@ function renderFeedCard(p, container) {
   const val = selectedPlatforms[p.id] || 3;
   const pct = ((val-1)/4)*100;
   const labels = ['','Never','Rarely','Sometimes','Often','Very often'];
+  const isSet = !!feedSet[p.id];
+  const h = `setFeedSlider('${p.id}',+this.value,this)`;
   div.innerHTML = `
     <div style="font-size:15px;font-weight:600;color:var(--ink);margin-bottom:14px;display:flex;align-items:center;gap:10px;">
       <span style="width:26px;height:26px;border-radius:50%;background:var(--accent);color:white;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;">${p.icon}</span>
@@ -587,10 +615,11 @@ function renderFeedCard(p, container) {
       <div class="alter-q-label">How often does this feed expose you to viewpoints that are different than your own? <span>— Think about what the algorithm shows you, not just who you follow.</span></div>
       <div class="slider-wrap">
         <div class="slider-labels"><span>Never</span><span>Very often</span></div>
-        <input type="range" class="belief-slider" min="1" max="5" value="${val}"
+        <input type="range" class="belief-slider${isSet?'':' unset'}" min="1" max="5" value="${val}"
+          aria-label="${escapeXml(p.name)}: how often it shows different viewpoints"
           style="background:linear-gradient(to right,var(--ink) ${pct}%,var(--rule) ${pct}%)"
-          oninput="setFeedSlider('${p.id}',+this.value,this)" />
-        <div class="slider-val" id="fsv-${p.id}">${labels[val]}</div>
+          oninput="${h}" onpointerdown="${h}" ontouchstart="${h}" onclick="${h}" onkeydown="if(event.key!=='Tab')${h}" />
+        <div class="slider-val${isSet?'':' unset'}" id="fsv-${p.id}">${isSet?labels[val]:'Move the slider to answer'}</div>
       </div>
     </div>`;
   container.appendChild(div);
@@ -598,9 +627,12 @@ function renderFeedCard(p, container) {
 
 function setFeedSlider(pid, val, input) {
   selectedPlatforms[pid] = val;
+  feedSet[pid] = true;
+  input.classList.remove('unset');
+  updateFeedTodo();
   const labels = ['','Never','Rarely','Sometimes','Often','Very often'];
   const lbl = document.getElementById('fsv-' + pid);
-  if (lbl) lbl.textContent = labels[val];
+  if (lbl) { lbl.textContent = labels[val]; lbl.classList.remove('unset'); }
   const pct = ((val-1)/4)*100;
   input.style.background = `linear-gradient(to right,var(--ink) ${pct}%,var(--rule) ${pct}%)`;
 }
@@ -752,9 +784,9 @@ function renderCalibration(actual) {
   if (gap >= 13) {
     note = `You guessed <strong>${guess}</strong>, but your score came out to <strong>${actual}</strong>. You <strong>overestimated</strong> how diverse your network is by ${gap} points. This is one of the most common and human blind spots: our inner circles usually feel more varied than they are, because the differences we do have feel vivid to us.`;
   } else if (gap <= -13) {
-    note = `You guessed <strong>${guess}</strong>, but your score came out to <strong>${actual}</strong>. You <strong>underestimated</strong> your network's diversity by ${Math.abs(gap)} points. There may be more genuine difference around you than you give yourself credit for, which is worth leaning into.`;
+    note = `You guessed <strong>${guess}</strong>, but your score came out to <strong>${actual}</strong>. You <strong>underestimated</strong> your network's diversity by ${Math.abs(gap)} points. There may be more genuine difference around you than you give yourself credit for, which is worth leaning into. That's less common: most people expect their circle to be more varied than it turns out to be.`;
   } else {
-    note = `You guessed <strong>${guess}</strong> and your score came out to <strong>${actual}</strong>. Your instinct was close, which suggests you have a fairly accurate read on your own network.`;
+    note = `You guessed <strong>${guess}</strong> and your score came out to <strong>${actual}</strong>. Your instinct was close, which suggests you have a fairly accurate read on your own network. That's worth noting, because most people expect their circle to be more varied than it turns out to be.`;
   }
   document.getElementById('calibration-card').innerHTML = `
     <div class="calib-card">
@@ -1045,10 +1077,14 @@ function restart() {
     if (PLATFORMS[i].id.startsWith('custom_')) PLATFORMS.splice(i, 1);
   }
   selfEstimate = 50;
+  guessSet = false;
+  feedSet = {};
   lastResult = null;
   const gs = document.getElementById('guess-slider');
-  if (gs) { gs.value = 50; gs.style.background = 'linear-gradient(to right, var(--ink) 50%, var(--rule) 50%)'; }
-  const gr = document.getElementById('guess-readout'); if (gr) gr.textContent = '50';
+  if (gs) { gs.value = 50; gs.style.background = ''; gs.classList.add('unset'); }
+  const gr = document.getElementById('guess-readout');
+  if (gr) { gr.textContent = 'Move the slider to make your guess'; gr.classList.add('unset'); }
+  document.getElementById('to-p1next').disabled = true;
   document.getElementById('add-alter-btn').style.display = '';
   buildPanel1();
   goTo(1);
